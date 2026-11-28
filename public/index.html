@@ -22,6 +22,15 @@ form{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bott
 textarea{flex:1;resize:none;max-height:140px;background:#1b1f27;color:#e8eaed;border:1px solid #2c313b;border-radius:14px;padding:11px 14px;font:inherit;font-size:16px;line-height:1.5;outline:none}
 #send{background:#2563eb;border:0;color:#fff;border-radius:50%;width:44px;height:44px;font-size:20px;flex-shrink:0}
 #send:disabled{opacity:.4}
+.a{white-space:normal}
+.a>*:first-child{margin-top:0}.a>*:last-child{margin-bottom:0}
+.a p{margin:0 0 8px}.a h1,.a h2,.a h3,.a h4{margin:12px 0 6px;line-height:1.4;font-size:16px;font-weight:700}.a h1{font-size:18px}.a h2{font-size:17px}
+.a ul,.a ol{margin:4px 0 8px;padding:0 20px 0 0}.a li{margin:3px 0}
+.a strong{font-weight:700;color:#fff}.a hr{border:0;border-top:1px solid #2c313b;margin:10px 0}
+.a code{background:#0f1115;border-radius:5px;padding:1px 5px;font-family:ui-monospace,Menlo,monospace;font-size:14px;direction:ltr;unicode-bidi:isolate}
+.a pre{background:#0f1115;border-radius:10px;padding:10px;overflow-x:auto;direction:ltr;text-align:left;margin:6px 0}.a pre code{padding:0;background:none}
+.a blockquote{margin:6px 0;padding:2px 10px;border-right:3px solid #2563eb;color:#c3c8d0}
+.a table{border-collapse:collapse;display:block;overflow-x:auto;margin:6px 0}.a td,.a th{border:1px solid #2c313b;padding:4px 8px}
 .dots span{animation:b 1.2s infinite;display:inline-block}.dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
 @keyframes b{0%,80%,100%{opacity:.2}40%{opacity:1}}
 </style>
@@ -42,7 +51,25 @@ const KEY=localStorage.getItem('k')||'';
 let hist=JSON.parse(localStorage.getItem('h')||'[]');
 let busy=false;
 function save(){localStorage.setItem('h',JSON.stringify(hist.slice(-60)));}
-function add(role,text){const e=$('empty');if(e)e.remove();const d=document.createElement('div');d.className='m '+(role==='user'?'u':'a');d.textContent=text;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d;}
+function esc(x){return x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function inl(x){x=esc(x);return x.replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g,'$1<em>$2</em>');}
+function md(src){
+  const L=src.replace(/\r/g,'').split('\n');let o='',i=0,list=null,para=[];
+  const fp=()=>{if(para.length){o+='<p>'+para.join('<br>')+'</p>';para=[];}};
+  const fl=()=>{if(list){o+='</'+list+'>';list=null;}};
+  while(i<L.length){const l=L[i];let m;
+    if(/^\s*```/.test(l)){fp();fl();let c=[];i++;while(i<L.length&&!/^\s*```/.test(L[i])){c.push(L[i]);i++;}i++;o+='<pre><code>'+esc(c.join('\n'))+'</code></pre>';continue;}
+    if(/^\s*$/.test(l)){fp();fl();i++;continue;}
+    if((m=l.match(/^\s*(#{1,6})\s+(.*)$/))){fp();fl();o+='<h'+Math.min(m[1].length+1,4)+' dir="auto">'+inl(m[2])+'</h'+Math.min(m[1].length+1,4)+'>';i++;continue;}
+    if(/^\s*([-*_])\1{2,}\s*$/.test(l)){fp();fl();o+='<hr>';i++;continue;}
+    if((m=l.match(/^\s*[-*•]\s+(.*)$/))){fp();if(list!=='ul'){fl();o+='<ul>';list='ul';}o+='<li>'+inl(m[1])+'</li>';i++;continue;}
+    if((m=l.match(/^\s*\d+[.)]\s+(.*)$/))){fp();if(list!=='ol'){fl();o+='<ol>';list='ol';}o+='<li>'+inl(m[1])+'</li>';i++;continue;}
+    if((m=l.match(/^\s*>\s?(.*)$/))){fp();fl();o+='<blockquote>'+inl(m[1])+'</blockquote>';i++;continue;}
+    if(/^\s*\|.*\|\s*$/.test(l)){fp();fl();let rows=[];while(i<L.length&&/^\s*\|.*\|\s*$/.test(L[i])){if(!/^\s*\|[\s:|-]+\|\s*$/.test(L[i]))rows.push(L[i].trim().slice(1,-1).split('|').map(c=>inl(c.trim())));i++;}o+='<table>'+rows.map((r,k)=>'<tr>'+r.map(c=>'<'+(k?'td':'th')+'>'+c+'</'+(k?'td':'th')+'>').join('')+'</tr>').join('')+'</table>';continue;}
+    fl();para.push(inl(l.trim()));i++;}
+  fp();fl();return o;}
+function show(d,text){if(d.classList.contains('a'))d.innerHTML=md(text);else d.textContent=text;}
+function add(role,text){const e=$('empty');if(e)e.remove();const d=document.createElement('div');d.className='m '+(role==='user'?'u':'a');if(role==='user')d.textContent=text;else if(text)d.innerHTML=md(text);msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d;}
 hist.forEach(m=>add(m.role,m.content));
 t.addEventListener('input',()=>{t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px';});
 $('clear').onclick=()=>{if(busy)return;hist=[];save();msgs.innerHTML='<div id="empty"><h2>محادثة جديدة ✨</h2>اكتب اللي في بالك.</div>';};
@@ -67,7 +94,7 @@ $('f').addEventListener('submit',async ev=>{
       const lines=buf.split('\n');buf=lines.pop();
       for(const l of lines){
         if(!l.startsWith('data:'))continue;const p=l.slice(5).trim();if(p==='[DONE]')continue;
-        try{const c=JSON.parse(p).choices?.[0]?.delta?.content;if(c){out+=c;box.textContent=out;msgs.scrollTop=msgs.scrollHeight;}}catch{}
+        try{const c=JSON.parse(p).choices?.[0]?.delta?.content;if(c){out+=c;box.innerHTML=md(out);msgs.scrollTop=msgs.scrollHeight;}}catch{}
       }
     }
     if(!out){box.className='m a err';box.textContent='مجاش رد. جرب تاني.';hist.pop();}
