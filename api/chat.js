@@ -20,7 +20,7 @@ function chain() {
       list.push({ name: 'groq:' + m, url: 'https://api.groq.com/openai/v1/chat/completions', key: e.GROQ_API_KEY, model: m });
   }
   if (e.GEMINI_API_KEY) {
-    for (const m of ['gemini-2.5-flash', 'gemini-2.5-flash-lite'])
+    for (const m of ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'])
       list.push({ name: 'gemini:' + m, url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: e.GEMINI_API_KEY, model: m });
   }
   if (e.OPENROUTER_API_KEY) {
