@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>مرضي AI</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0f1115;color:#e8eaed;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
+#app{display:flex;flex-direction:column;height:100dvh;max-width:760px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #22262e;font-weight:700}
+header button{background:none;border:1px solid #2c313b;color:#9aa0a6;border-radius:8px;padding:6px 10px;font-size:13px}
+#msgs{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:88%;padding:10px 14px;border-radius:16px;line-height:1.7;font-size:16px;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}
+.u{align-self:flex-start;background:#2563eb;color:#fff;border-bottom-right-radius:4px}
+.a{align-self:flex-end;background:#1b1f27;border-bottom-left-radius:4px}
+.err{color:#fca5a5}
+#empty{margin:auto;text-align:center;color:#8b919a;padding:20px}
+#empty h2{color:#e8eaed;margin:0 0 6px}
+form{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #22262e;align-items:flex-end}
+textarea{flex:1;resize:none;max-height:140px;background:#1b1f27;color:#e8eaed;border:1px solid #2c313b;border-radius:14px;padding:11px 14px;font:inherit;font-size:16px;line-height:1.5;outline:none}
+#send{background:#2563eb;border:0;color:#fff;border-radius:50%;width:44px;height:44px;font-size:20px;flex-shrink:0}
+#send:disabled{opacity:.4}
+.dots span{animation:b 1.2s infinite;display:inline-block}.dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
+@keyframes b{0%,80%,100%{opacity:.2}40%{opacity:1}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><span>مرضي AI 🤖</span><button id="clear" type="button">محادثة جديدة</button></header>
+<div id="msgs"><div id="empty"><h2>أهلاً يا محمد 👋</h2>اسألني في أي حاجة أو اطلب مني أكتبلك أي حاجة.</div></div>
+<form id="f"><textarea id="t" rows="1" placeholder="اكتب رسالتك..."></textarea><button id="send" type="submit" aria-label="ارسال">➤</button></form>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const msgs=$('msgs'),t=$('t'),send=$('send');
+// shared secret from URL (?k=...), kept on this device
+const q=new URLSearchParams(location.search);
+if(q.get('k')){localStorage.setItem('k',q.get('k'));history.replaceState(null,'',location.pathname);}
+const KEY=localStorage.getItem('k')||'';
+let hist=JSON.parse(localStorage.getItem('h')||'[]');
+let busy=false;
+function save(){localStorage.setItem('h',JSON.stringify(hist.slice(-60)));}
+function add(role,text){const e=$('empty');if(e)e.remove();const d=document.createElement('div');d.className='m '+(role==='user'?'u':'a');d.textContent=text;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d;}
+hist.forEach(m=>add(m.role,m.content));
+t.addEventListener('input',()=>{t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px';});
+$('clear').onclick=()=>{if(busy)return;hist=[];save();msgs.innerHTML='<div id="empty"><h2>محادثة جديدة ✨</h2>اكتب اللي في بالك.</div>';};
+$('f').addEventListener('submit',async ev=>{
+  ev.preventDefault();if(busy)return;const text=t.value.trim();if(!text)return;
+  t.value='';t.style.height='auto';busy=true;send.disabled=true;
+  hist.push({role:'user',content:text});add('user',text);
+  const box=add('assistant','');box.innerHTML='<span class="dots"><span>●</span><span>●</span><span>●</span></span>';
+  let out='';
+  try{
+    const r=await fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json','x-key':KEY},body:JSON.stringify({messages:hist})});
+    if(!r.ok){
+      let j={};try{j=await r.json();}catch{}
+      box.className='m a err';
+      box.textContent=r.status===401?'اللينك ده ناقصه المفتاح. افتح اللينك الاصلي اللي اتبعتلك.':(j.error==='limit'?'الحد المجاني اليومي خلص دلوقتي. جرب كمان شوية او بكرة.':'حصلت مشكلة مؤقتة. جرب تاني بعد شوية.');
+      hist.pop();save();return;
+    }
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+    while(true){
+      const {done,value}=await rd.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      const lines=buf.split('\n');buf=lines.pop();
+      for(const l of lines){
+        if(!l.startsWith('data:'))continue;const p=l.slice(5).trim();if(p==='[DONE]')continue;
+        try{const c=JSON.parse(p).choices?.[0]?.delta?.content;if(c){out+=c;box.textContent=out;msgs.scrollTop=msgs.scrollHeight;}}catch{}
+      }
+    }
+    if(!out){box.className='m a err';box.textContent='مجاش رد. جرب تاني.';hist.pop();}
+    else hist.push({role:'assistant',content:out});
+    save();
+  }catch(e){box.className='m a err';box.textContent='مفيش اتصال. اتأكد من النت وجرب تاني.';hist.pop();save();}
+  finally{busy=false;send.disabled=false;t.focus();}
+});
+t.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&window.innerWidth>700){e.preventDefault();$('f').requestSubmit();}});
+</script>
+</body>
+</html>
