@@ -98,3 +98,4 @@ export default async function handler(req) {
   }
   return new Response(JSON.stringify({ error: limited ? 'limit' : 'upstream', tried: tried.length }), { status: 503 });
 }
+// brains: groq, gemini, openrouter
