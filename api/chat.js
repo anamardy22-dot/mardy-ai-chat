@@ -85,7 +85,7 @@ export default async function handler(req) {
       if (r.ok && r.body) {
         const stream = await peek(r);
         if (stream) {
-          return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-brain': p.name } });
+          return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-brain': p.name, 'x-tried': tried.join(',') } });
         }
         tried.push(p.name + ':empty');
         continue;
